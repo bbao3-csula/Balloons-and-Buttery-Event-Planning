@@ -40,7 +40,7 @@
 <header><div class="topbar"><button class="brand" id="brand-home" aria-label="Balloons and Buttery client home"><svg class="brand-icon" viewBox="0 0 40 50" fill="none" aria-hidden="true"><path d="M20 31C3 24 4 2 18 3c14 0 14 21 2 28Z" fill="#f3bdcf" stroke="#7b365f"/><path d="m20 31-3 5h6l-3-5Zm0 5c-8 6 9 7 0 13" stroke="#7b365f"/><path d="M11 13c0-4 2-6 5-6" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><span class="brand-name">Balloons &amp; Buttery<span class="brand-sub">Event Planning</span></span></button><div class="header-right"><span class="prototype-tag">CLICKABLE PROTOTYPE</span><button class="owner-button" id="owner-entry"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="6" r="3" stroke="currentColor"/><path d="M4 17v-2a6 6 0 0 1 12 0v2" stroke="currentColor"/></svg><span id="owner-label">Owner login</span></button></div></div></header>
 <main id="app" tabindex="-1"></main>
 <footer><span>A personal touch, from the first idea to the final detail.</span><span>Class demo · Sample information only · No live messages</span></footer>
-<dialog id="owner-dialog" aria-labelledby="owner-dialog-title"><button class="close-dialog" id="close-owner" aria-label="Close owner login">×</button><p class="eyebrow">Owner preview</p><h2 id="owner-dialog-title">Hello, Vibiana.</h2><p>Review booking requests, see upcoming events, and preview reminders.</p><form id="owner-login-form"><label for="owner-email">Email</label><input id="owner-email" name="email" type="email" autocomplete="username" required><label for="owner-password">Password</label><input id="owner-password" name="password" type="password" autocomplete="current-password" required><p id="owner-login-error" role="alert"></p><button class="btn primary" id="enter-owner" type="submit">Sign in →</button></form><button class="btn secondary" id="cancel-owner">Back to client view</button></dialog>
+<dialog id="owner-dialog" aria-labelledby="owner-dialog-title"><button class="close-dialog" id="close-owner" aria-label="Close owner login">×</button><p class="eyebrow">Owner preview</p><h2 id="owner-dialog-title">Hello, Vibiana.</h2><p>Review booking requests, see upcoming events, and preview reminders.</p><form id="owner-login-form"><label for="owner-password">Owner password</label><input id="owner-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" autofocus><p id="owner-login-error" role="alert"></p><button class="btn primary" id="enter-owner" type="submit">Sign in →</button></form><button class="btn secondary" id="cancel-owner">Back to client view</button></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:2rem">Enable JavaScript to try the booking prototype.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -133,11 +133,10 @@ function details(){
 function contact(){const c=draft.contact;return `${heading('Let’s stay in touch.','A real conversation starts with a way to reach you.')}<div class="booking-layout"><form id="contact-form" class="panel"><section class="form-section"><h3>Who should Vibiana reach out to?</h3><p class="muted">She’ll use these details to discuss your request and confirm your booking.</p><div class="fields"><div class="field full"><label for="contact-name">Your name</label><input id="contact-name" name="contact-name" autocomplete="name" required maxlength="100" value="${esc(c.name)}" placeholder="e.g. Andy"></div><div class="field full"><label for="contact-phone">Mobile phone number</label><input id="contact-phone" name="contact-phone" type="tel" inputmode="tel" autocomplete="tel" required value="${esc(formatPhone(c.phone))}" minlength="14" maxlength="14" pattern="\\([0-9]{3}\\) [0-9]{3}-[0-9]{4}" title="Use (555) 123-4567 with exactly 10 digits." placeholder="(555) 123-4567" aria-describedby="phone-help"><p class="hint" id="phone-help">Use a 10-digit number. We’ll format it as (555) 123-4567.</p></div><div class="field"><label for="follow-up">Preferred follow-up</label><select id="follow-up" name="follow-up">${options(['Instagram','Phone'],c.channel||'Instagram')}</select></div><div class="field"><label for="instagram-handle">Instagram handle (optional)</label><input id="instagram-handle" name="instagram-handle" maxlength="60" placeholder="@yourhandle" value="${esc(c.instagram)}"><p class="hint">If you leave this blank, Vibiana can follow up by phone.</p></div><div class="field full"><label class="check"><input id="contact-sms" name="contact-sms" type="checkbox" ${c.sms?'checked':''}><span>I’d like text updates and reminders.<small>In this prototype, you’ll see message previews. Nothing will be sent to your phone.</small></span></label></div></div></section><div class="actions"><button class="btn ghost" type="button" data-step="1">← Back to details</button><button class="btn primary" type="submit">Review request <span aria-hidden="true">→</span></button></div></form>${summary()}</div>`;}
 function reviewPairs(config){return Object.entries(config).filter(([,v])=>v).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');}
 function eventPairs(e){return `<div><dt>Occasion</dt><dd>${esc(e.occasion)}</dd></div><div><dt>Event</dt><dd>${esc(dateText(e.date))} · ${esc(timeText(e.time))}</dd></div><div><dt>Pickup or delivery</dt><dd>${esc(e.fulfillment)}</dd></div>${e.fulfillment==='Delivery'?`<div><dt>Venue / address</dt><dd>${esc(e.address)}</dd></div>`:''}`;}
-function review(){return `${heading('Does this feel like you?','Take a look together. You can still change any detail.')}<div class="booking-layout"><form id="review-form" class="panel"><section class="review-section"><div class="review-title"><h3>Your ${esc(SERVICES[draft.service].name.toLowerCase())}</h3><button type="button" class="text-btn" data-step="1">Edit details</button></div><dl class="review-list">${reviewPairs(draft.config)}<div class="wide"><dt>Specific requests</dt><dd>${esc(draft.notes)||'No additional requests yet.'}</dd></div></dl>${photoSummary(draft,true)}</section><section class="review-section"><div class="review-title"><h3>The celebration</h3><button type="button" class="text-btn" data-step="1">Edit event</button></div><dl class="review-list">${eventPairs(draft.event)}</dl></section><section class="review-section"><div class="review-title"><h3>Keeping in touch</h3><button type="button" class="text-btn" data-step="2">Edit contact</button></div><dl class="review-list"><div><dt>Name</dt><dd>${esc(draft.contact.name)}</dd></div><div><dt>Phone</dt><dd>${esc(draft.contact.phone)}</dd></div>${followUpPairs(draft.contact)}<div class="wide"><dt>Text updates & reminders</dt><dd>${draft.contact.sms?'Yes · previews only in this prototype':'No text reminders requested'}</dd></div></dl></section><div class="note-box" style="margin-top:1.5rem"><p>Vibiana reviews your request and agrees on a quote with you. A 30% deposit via Zelle is handled separately. Once Vibiana verifies receipt, your booking is confirmed and she can offer a design mockup.</p></div><div class="field" style="margin-top:1rem"><label for="demo-code">Demo access code</label><input type="password" id="demo-code" name="demoCode" required maxlength="128" autocomplete="off"><p class="hint">Use the code provided by the project team and enter sample details only.</p><p id="submit-feedback" role="status"></p></div><div class="actions"><button class="btn ghost" type="button" data-step="2">← Back</button><button class="btn primary" type="submit">Save quote request <span aria-hidden="true">→</span></button></div></form>${summary()}</div>`;}
+function review(){return `${heading('Does this feel like you?','Take a look together. You can still change any detail.')}<div class="booking-layout"><form id="review-form" class="panel"><section class="review-section"><div class="review-title"><h3>Your ${esc(SERVICES[draft.service].name.toLowerCase())}</h3><button type="button" class="text-btn" data-step="1">Edit details</button></div><dl class="review-list">${reviewPairs(draft.config)}<div class="wide"><dt>Specific requests</dt><dd>${esc(draft.notes)||'No additional requests yet.'}</dd></div></dl>${photoSummary(draft,true)}</section><section class="review-section"><div class="review-title"><h3>The celebration</h3><button type="button" class="text-btn" data-step="1">Edit event</button></div><dl class="review-list">${eventPairs(draft.event)}</dl></section><section class="review-section"><div class="review-title"><h3>Keeping in touch</h3><button type="button" class="text-btn" data-step="2">Edit contact</button></div><dl class="review-list"><div><dt>Name</dt><dd>${esc(draft.contact.name)}</dd></div><div><dt>Phone</dt><dd>${esc(draft.contact.phone)}</dd></div>${followUpPairs(draft.contact)}<div class="wide"><dt>Text updates & reminders</dt><dd>${draft.contact.sms?'Yes · previews only in this prototype':'No text reminders requested'}</dd></div></dl></section><div class="note-box" style="margin-top:1.5rem"><p>Vibiana reviews your request and agrees on a quote with you. A 30% deposit via Zelle is handled separately. Once Vibiana verifies receipt, your booking is confirmed and she can offer a design mockup.</p></div><p id="submit-feedback" class="hint" role="status"></p><div class="actions"><button class="btn ghost" type="button" data-step="2">← Back</button><button class="btn primary" type="submit">Save quote request <span aria-hidden="true">→</span></button></div></form>${summary()}</div>`;}
 async function submitBooking(form){
   if(saving)return;
   if(photoPending){say('Wait a moment while your photo is prepared.');return;}
-  const code=form.elements.demoCode.value.trim();
   const button=form.querySelector('button[type=submit]');
   const feedback=$('submit-feedback');
   saving=true;button.disabled=true;feedback.textContent='Saving request…';
@@ -150,13 +149,12 @@ async function submitBooking(form){
     const headers={apikey:PUBLISHABLE_KEY};
     let body;
     if(photo){
-      headers['x-booking-demo-code']=code;
       body=new FormData();
       body.set('booking',JSON.stringify(booking));
       body.set('photo',photo,'inspiration.jpg');
     }else{
       headers['content-type']='application/json';
-      body=JSON.stringify({demoCode:code,booking});
+      body=JSON.stringify({booking});
     }
     const res=await fetch(PROJECT_URL+'/functions/v1/submit-booking',{method:'POST',headers,body});
     const data=await res.json().catch(()=>null);
@@ -178,11 +176,21 @@ async function fetchBookings(){
   if(error)throw new Error('Could not load bookings. Check your connection and owner access.');
   bookings=data.map(rowToBooking);
 }
-async function enterOwner(email,password){
+async function enterOwner(password){
   const form=$('details-form')||$('contact-form');if(form)captureForm(form);
   const db=backend();
-  const {error}=await db.auth.signInWithPassword({email,password});
-  if(error)throw new Error('Could not sign in. Check your email and password.');
+  const response=await fetch(PROJECT_URL+'/functions/v1/owner-login',{
+    method:'POST',
+    headers:{'content-type':'application/json',apikey:PUBLISHABLE_KEY},
+    body:JSON.stringify({password}),
+    cache:'no-store'
+  });
+  const session=await response.json().catch(()=>null);
+  if(!response.ok||!session?.access_token||!session?.refresh_token){
+    throw new Error(session?.error||'Could not sign in. Check the connection and try again.');
+  }
+  const {error}=await db.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});
+  if(error)throw new Error('Could not start your owner session. Try signing in again.');
   try {
     const member=await db.from('booking_owners').select('user_id').maybeSingle();
     if(member.error||!member.data)throw new Error('This account is not on the owner list.');
@@ -258,7 +266,7 @@ $('owner-login-form').addEventListener('submit',async e=>{
  const button=$('enter-owner'),field=$('owner-password'),error=$('owner-login-error');
  if(button.disabled)return;
  button.disabled=true;error.textContent='';
- try{await enterOwner($('owner-email').value.trim(),field.value);$('owner-dialog').close();}
+ try{await enterOwner(field.value);$('owner-dialog').close();}
  catch(err){error.textContent=err.message||'Could not sign in.';}
  finally{field.value='';button.disabled=false;}
 });
