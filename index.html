@@ -38,13 +38,29 @@
 <a class="skip" href="#app">Skip to booking</a>
 <header><div class="topbar"><button class="brand" id="brand-home" aria-label="Balloons and Buttery client home"><svg class="brand-icon" viewBox="0 0 40 50" fill="none" aria-hidden="true"><path d="M20 31C3 24 4 2 18 3c14 0 14 21 2 28Z" fill="#f3bdcf" stroke="#7b365f"/><path d="m20 31-3 5h6l-3-5Zm0 5c-8 6 9 7 0 13" stroke="#7b365f"/><path d="M11 13c0-4 2-6 5-6" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><span class="brand-name">Balloons &amp; Buttery<span class="brand-sub">Event Planning</span></span></button><div class="header-right"><span class="prototype-tag">CLICKABLE PROTOTYPE</span><button class="owner-button" id="owner-entry"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="6" r="3" stroke="currentColor"/><path d="M4 17v-2a6 6 0 0 1 12 0v2" stroke="currentColor"/></svg><span id="owner-label">Owner login</span></button></div></div></header>
 <main id="app" tabindex="-1"></main>
-<footer><span>A personal touch, from the first idea to the final detail.</span><span>Prototype only · Saved in this browser · No live messages</span></footer>
-<dialog id="owner-dialog" aria-labelledby="owner-dialog-title"><button class="close-dialog" id="close-owner" aria-label="Close owner login">×</button><p class="eyebrow">Owner preview</p><h2 id="owner-dialog-title">Hello, Vibiana.</h2><p>Review booking requests, see upcoming events, and preview reminders.</p><p>This is a demo login. It is not password-protected. Requests are visible only in this browser, and no messages are sent.</p><button class="btn primary" id="enter-owner">Enter owner demo <span aria-hidden="true">→</span></button><button class="btn secondary" id="cancel-owner">Back to client view</button></dialog>
+<footer><span>A personal touch, from the first idea to the final detail.</span><span>Class demo · Sample information only · No live messages</span></footer>
+<dialog id="owner-dialog" aria-labelledby="owner-dialog-title"><button class="close-dialog" id="close-owner" aria-label="Close owner login">×</button><p class="eyebrow">Owner preview</p><h2 id="owner-dialog-title">Hello, Vibiana.</h2><p>Review booking requests, see upcoming events, and preview reminders.</p><form id="owner-login-form"><label for="owner-email">Email</label><input id="owner-email" name="email" type="email" autocomplete="username" required><label for="owner-password">Password</label><input id="owner-password" name="password" type="password" autocomplete="current-password" required><p id="owner-login-error" role="alert"></p><button class="btn primary" id="enter-owner" type="submit">Sign in →</button></form><button class="btn secondary" id="cancel-owner">Back to client view</button></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:2rem">Enable JavaScript to try the booking prototype.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 'use strict';
-const KEY='bb-booking-prototype-v1';
+// Set these two values from your project's Connect dialog.
+const PROJECT_URL = 'https://iaekrgpvuesizevkmidi.supabase.co';
+const PUBLISHABLE_KEY = 'sb_publishable_c7b979Mb4NEVjgoehcz9UA_dz6cx0V1';
+let client;
+function backend(){
+  if(PROJECT_URL.includes('YOUR-PROJECT') || PUBLISHABLE_KEY.includes('REPLACE_ME')) throw new Error('Set the Supabase project URL and publishable key first.');
+  if(!window.supabase) throw new Error('The Supabase client could not load. Check your connection.');
+  return client ??= window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{persistSession:false,detectSessionInUrl:false}});
+}
+let result=null;
+let attempt=null;
+let saving=false;
+const say=(message)=>{toast(message);};
+function rowToBooking(row){
+  return {...row.request,id:row.id,status:row.status,quoteCents:row.quote_cents,depositRecordedAt:row.deposit_recorded_at,mockupSharedAt:row.mockup_shared_at,createdAt:row.created_at,photoCount:0};
+}
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -53,7 +69,7 @@ const icons={
  backdrop:`<svg viewBox="0 0 240 180" fill="none" aria-hidden="true"><ellipse cx="120" cy="162" rx="77" ry="7" fill="#7b365f" opacity=".08"/><path d="M57 156V62a63 63 0 0 1 126 0v94" stroke="#b28b58" stroke-width="3"/><path d="M65 151V65a55 55 0 0 1 110 0v86" fill="#fff7fa" stroke="#d8b4c4"/><path d="M70 47c16 17 24 52 20 104H65V65c0-7 2-13 5-18Zm100 0c-16 17-24 52-20 104h25V65c0-7-2-13-5-18Z" fill="#f3bdcf"/><path d="M76 50c12 32 11 64 10 100m78-100c-12 32-11 64-10 100" stroke="#dca1b9"/><path d="M48 157h21m102 0h21" stroke="#b28b58" stroke-width="3" stroke-linecap="round"/><text x="120" y="93" text-anchor="middle" font-family="Georgia,serif" font-size="17" fill="#7b365f" font-style="italic">Celebrate</text><path d="M101 102h38" stroke="#c99c64"/><circle cx="177" cy="56" r="12" fill="#7b365f"/><circle cx="183" cy="73" r="11" fill="#f3bdcf"/><circle cx="173" cy="38" r="10" fill="#f3bdcf"/><circle cx="161" cy="27" r="8" fill="#fff" stroke="#d8b4c4"/><circle cx="187" cy="89" r="9" fill="#fff" stroke="#d8b4c4"/></svg>`
 };
 const SERVICES={
- cake:{name:'Cake',plural:'Cake',description:'Choose servings and layers, then share a photo of the cake you have in mind.',price:'Quote based on servings, layers & design'},
+ cake:{name:'Cake',plural:'Cake',description:'Choose servings and layers, then share a link to the cake design you have in mind.',price:'Quote based on servings, layers & design'},
  decor:{name:'Balloons & Backdrop',plural:'Balloons & Backdrop',description:'Start with a garland and backdrop package, or request a garland or bouquet on its own.',price:'Starter package from $365 (demo estimate)'},
  balloons:{name:'Balloons',plural:'Balloons',price:'Quote required'},
  backdrop:{name:'Backdrop',plural:'Backdrop',price:'Quote required'}
@@ -62,12 +78,17 @@ icons.decor=icons.backdrop;
 const SETUPS=['Help me choose','Starter package: garland + one panel','Garland + two panels','Garland + three panels','Garland only','Bouquet only'];
 const panelSetup=setup=>SETUPS.slice(1,4).includes(setup);
 
-let storageOK=true,bookings=[];
-try{const saved=JSON.parse(localStorage.getItem(KEY)||'[]');bookings=Array.isArray(saved)?saved.filter(b=>b&&SERVICES[b.service]&&b.event&&b.contact&&b.config&&b.id):[];}catch{storageOK=false;}
+let bookings=[];
 let step=0,view='client',selectedId=null,reminderTab='client',completed=null,draft=newDraft();
 function newDraft(){return {service:null,config:{},notes:'',inspirationLink:'',photoCount:0,event:{occasion:'Quinceañera',date:'',time:'',fulfillment:'Discuss with Vibiana',address:''},contact:{name:'',phone:'',sms:false,channel:'Instagram',instagram:''}};}
 function localISO(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-function minDate(){const d=new Date();d.setDate(d.getDate()+4);return localISO(d);}
+function minDate(){
+  const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const part=key=>p.find(x=>x.type===key).value;
+  const d=new Date(part('year')+'-'+part('month')+'-'+part('day')+'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate()+4);
+  return d.toISOString().slice(0,10);
+}
 function formatPhone(value){const d=String(value||'').replace(/\D/g,'').slice(0,10);if(!d)return '';if(d.length<=3)return '('+d;if(d.length<=6)return '('+d.slice(0,3)+') '+d.slice(3);return '('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6);}
 function phoneValid(value){return /^\(\d{3}\) \d{3}-\d{4}$/.test(value);}
 function caretAfterDigits(value,count){if(count<=0)return value?1:0;let seen=0;for(let i=0;i<value.length;i++){if(/\d/.test(value[i])&&++seen===count)return i+1;}return value.length;}
@@ -77,16 +98,15 @@ function eventDateError(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.slic
 function dateText(date){if(!date)return 'Not chosen yet';const d=new Date(date+'T12:00:00');return isNaN(d)?date:new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric'}).format(d);}
 function timeText(time){if(!time)return '';const [h,m]=time.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`;}
 function offsetDate(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return localISO(d);}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(bookings));}catch{storageOK=false;}}
 function chooseService(key){
   if(!['cake','decor'].includes(key))return;
   if(draft.service!==key){draft.service=key;draft.config={};}
   step=1;render(true);
 }
 function toast(message){$('toast').textContent=message;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').textContent='',3200);}
-function notice(){return storageOK?'':'<p class="storage-notice" role="status">Browser saving is unavailable. Requests will stay visible for this session only.</p>';}
+function notice(){return '';}
 function progress(){return `<ol class="steps" aria-label="Booking progress">${['Package','Ideas & event','Contact','Review'].map((s,i)=>`<li class="${i===step?'current':i<step?'done':''}"><button class="step-btn" data-step="${i}" ${i>step?'disabled':''} ${i===step?'aria-current="step"':''}><span class="step-num">${i<step?'✓':i+1}</span>${s}</button></li>`).join('')}</ol>`;}
-function welcome(){return `<section class="hero"><div><p class="eyebrow">Made personal. Made memorable.</p><h1>A little magic.<br><em>A lot of you.</em></h1><p class="hero-copy">Tell us what you’re dreaming of. We’ll bring the cake, the color, or the perfect setting to your next celebration.</p></div><aside class="hero-note"><p>Your ideas matter here.<br>Share the details that make it yours.</p><span>A personal review with Vibiana, every time.</span></aside></section>${progress()}<section aria-labelledby="services-title"><div class="section-label"><h2 id="services-title">What are we celebrating with?</h2><p>Choose a starting point. Share photos and details next.</p></div><div class="service-grid">${Object.entries(SERVICES).filter(([k])=>['cake','decor'].includes(k)).map(([k,s])=>`<article class="service-card"><div class="service-art">${icons[k]}</div><div class="service-content"><h3>${s.plural}</h3><p>${s.description}</p><p class="package-price">${s.price}</p><button class="service-link" data-service="${k}">Start ${k==='cake'?'a cake request':'a décor request'}<span aria-hidden="true">↗</span></button></div></article>`).join('')}</div><p class="personal-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4h12v9H9l-4 3v-3H4V4Z" stroke="currentColor"/><path d="M7 7h6m-6 3h4" stroke="currentColor"/></svg>Your ideas are always welcome. Vibiana will review every request with you.</p></section>${notice()}`;}
+function welcome(){return `<section class="hero"><div><p class="eyebrow">Made personal. Made memorable.</p><h1>A little magic.<br><em>A lot of you.</em></h1><p class="hero-copy">Tell us what you’re dreaming of. We’ll bring the cake, the color, or the perfect setting to your next celebration.</p></div><aside class="hero-note"><p>Your ideas matter here.<br>Share the details that make it yours.</p><span>A personal review with Vibiana, every time.</span></aside></section>${progress()}<section aria-labelledby="services-title"><div class="section-label"><h2 id="services-title">What are we celebrating with?</h2><p>Choose a starting point. Share a design link and event details next.</p></div><div class="service-grid">${Object.entries(SERVICES).filter(([k])=>['cake','decor'].includes(k)).map(([k,s])=>`<article class="service-card"><div class="service-art">${icons[k]}</div><div class="service-content"><h3>${s.plural}</h3><p>${s.description}</p><p class="package-price">${s.price}</p><button class="service-link" data-service="${k}">Start ${k==='cake'?'a cake request':'a décor request'}<span aria-hidden="true">↗</span></button></div></article>`).join('')}</div><p class="personal-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4h12v9H9l-4 3v-3H4V4Z" stroke="currentColor"/><path d="M7 7h6m-6 3h4" stroke="currentColor"/></svg>Your ideas are always welcome. Vibiana will review every request with you.</p></section>${notice()}`;}
 function options(values,current){return values.map(v=>`<option ${v===current?'selected':''}>${esc(v)}</option>`).join('');}
 function packageFieldsSpec(service,setup){
  if(service==='cake')return [['Servings','servings',['Not sure yet','15–20 guests','25–35 guests','40–50 guests','60–75 guests','Other serving count']],['Layers / tiers','tiers',['Not sure yet','One tier','Two tiers','Three tiers']]];
@@ -109,17 +129,69 @@ function details(){
 function contact(){const c=draft.contact;return `${heading('Let’s stay in touch.','A real conversation starts with a way to reach you.')}<div class="booking-layout"><form id="contact-form" class="panel"><section class="form-section"><h3>Who should Vibiana reach out to?</h3><p class="muted">She’ll use these details to discuss your request and confirm your booking.</p><div class="fields"><div class="field full"><label for="contact-name">Your name</label><input id="contact-name" name="contact-name" autocomplete="name" required maxlength="100" value="${esc(c.name)}" placeholder="e.g. Andy"></div><div class="field full"><label for="contact-phone">Mobile phone number</label><input id="contact-phone" name="contact-phone" type="tel" inputmode="tel" autocomplete="tel" required value="${esc(formatPhone(c.phone))}" minlength="14" maxlength="14" pattern="\\([0-9]{3}\\) [0-9]{3}-[0-9]{4}" title="Use (555) 123-4567 with exactly 10 digits." placeholder="(555) 123-4567" aria-describedby="phone-help"><p class="hint" id="phone-help">Use a 10-digit number. We’ll format it as (555) 123-4567.</p></div><div class="field"><label for="follow-up">Preferred follow-up</label><select id="follow-up" name="follow-up">${options(['Instagram','Phone'],c.channel||'Instagram')}</select></div><div class="field"><label for="instagram-handle">Instagram handle (optional)</label><input id="instagram-handle" name="instagram-handle" maxlength="60" placeholder="@yourhandle" value="${esc(c.instagram)}"><p class="hint">If you leave this blank, Vibiana can follow up by phone.</p></div><div class="field full"><label class="check"><input id="contact-sms" name="contact-sms" type="checkbox" ${c.sms?'checked':''}><span>I’d like text updates and reminders.<small>In this prototype, you’ll see message previews. Nothing will be sent to your phone.</small></span></label></div></div></section><div class="actions"><button class="btn ghost" type="button" data-step="1">← Back to details</button><button class="btn primary" type="submit">Review request <span aria-hidden="true">→</span></button></div></form>${summary()}</div>`;}
 function reviewPairs(config){return Object.entries(config).filter(([,v])=>v).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');}
 function eventPairs(e){return `<div><dt>Occasion</dt><dd>${esc(e.occasion)}</dd></div><div><dt>Event</dt><dd>${esc(dateText(e.date))} · ${esc(timeText(e.time))}</dd></div><div><dt>Pickup or delivery</dt><dd>${esc(e.fulfillment)}</dd></div>${e.fulfillment==='Delivery'?`<div><dt>Venue / address</dt><dd>${esc(e.address)}</dd></div>`:''}`;}
-function review(){return `${heading('Does this feel like you?','Take a look together. You can still change any detail.')}<div class="booking-layout"><form id="review-form" class="panel"><section class="review-section"><div class="review-title"><h3>Your ${esc(SERVICES[draft.service].name.toLowerCase())}</h3><button type="button" class="text-btn" data-step="1">Edit details</button></div><dl class="review-list">${reviewPairs(draft.config)}<div class="wide"><dt>Specific requests</dt><dd>${esc(draft.notes)||'No additional requests yet.'}</dd></div></dl>${photoSummary(draft,draftPhotos)}</section><section class="review-section"><div class="review-title"><h3>The celebration</h3><button type="button" class="text-btn" data-step="1">Edit event</button></div><dl class="review-list">${eventPairs(draft.event)}</dl></section><section class="review-section"><div class="review-title"><h3>Keeping in touch</h3><button type="button" class="text-btn" data-step="2">Edit contact</button></div><dl class="review-list"><div><dt>Name</dt><dd>${esc(draft.contact.name)}</dd></div><div><dt>Phone</dt><dd>${esc(draft.contact.phone)}</dd></div>${followUpPairs(draft.contact)}<div class="wide"><dt>Text updates & reminders</dt><dd>${draft.contact.sms?'Yes · previews only in this prototype':'No text reminders requested'}</dd></div></dl></section><div class="note-box" style="margin-top:1.5rem"><p>Vibiana reviews your request and agrees on a quote with you. A 30% deposit via Zelle is handled separately. Once Vibiana verifies receipt, your booking is confirmed and she can offer a design mockup.</p></div><div class="actions"><button class="btn ghost" type="button" data-step="2">← Back</button><button class="btn primary" type="submit">Save quote request <span aria-hidden="true">→</span></button></div></form>${summary()}</div>`;}
-function createBooking(){const b={...JSON.parse(JSON.stringify(draft)),id:'BB-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),status:'Awaiting review',photoCount:draftPhotos.length,createdAt:new Date().toISOString()};bookings.push(b);persist();completed=b.id;return b;}
+function review(){return `${heading('Does this feel like you?','Take a look together. You can still change any detail.')}<div class="booking-layout"><form id="review-form" class="panel"><section class="review-section"><div class="review-title"><h3>Your ${esc(SERVICES[draft.service].name.toLowerCase())}</h3><button type="button" class="text-btn" data-step="1">Edit details</button></div><dl class="review-list">${reviewPairs(draft.config)}<div class="wide"><dt>Specific requests</dt><dd>${esc(draft.notes)||'No additional requests yet.'}</dd></div></dl>${photoSummary(draft)}</section><section class="review-section"><div class="review-title"><h3>The celebration</h3><button type="button" class="text-btn" data-step="1">Edit event</button></div><dl class="review-list">${eventPairs(draft.event)}</dl></section><section class="review-section"><div class="review-title"><h3>Keeping in touch</h3><button type="button" class="text-btn" data-step="2">Edit contact</button></div><dl class="review-list"><div><dt>Name</dt><dd>${esc(draft.contact.name)}</dd></div><div><dt>Phone</dt><dd>${esc(draft.contact.phone)}</dd></div>${followUpPairs(draft.contact)}<div class="wide"><dt>Text updates & reminders</dt><dd>${draft.contact.sms?'Yes · previews only in this prototype':'No text reminders requested'}</dd></div></dl></section><div class="note-box" style="margin-top:1.5rem"><p>Vibiana reviews your request and agrees on a quote with you. A 30% deposit via Zelle is handled separately. Once Vibiana verifies receipt, your booking is confirmed and she can offer a design mockup.</p></div><div class="field" style="margin-top:1rem"><label for="demo-code">Demo access code</label><input type="password" id="demo-code" name="demoCode" required maxlength="128" autocomplete="off"><p class="hint">Use the code provided by the project team and enter sample details only.</p><p id="submit-feedback" role="status"></p></div><div class="actions"><button class="btn ghost" type="button" data-step="2">← Back</button><button class="btn primary" type="submit">Save quote request <span aria-hidden="true">→</span></button></div></form>${summary()}</div>`;}
+async function submitBooking(form){
+  if(saving)return;
+  const code=form.elements.demoCode.value.trim();
+  const button=form.querySelector('button[type=submit]');
+  const feedback=$('submit-feedback');
+  saving=true;button.disabled=true;feedback.textContent='Saving request…';
+  try {
+    backend();
+    const payload=JSON.stringify(draft);
+    if(attempt?.payload!==payload)attempt={payload,id:crypto.randomUUID()};
+    const res=await fetch(PROJECT_URL+'/functions/v1/submit-booking',{
+      method:'POST',headers:{'content-type':'application/json','apikey':PUBLISHABLE_KEY},
+      body:JSON.stringify({demoCode:code,booking:{...draft,id:attempt.id}})
+    });
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||data?.id!==attempt.id)throw new Error(data?.error||'Could not save the request. Please try again.');
+    result={...JSON.parse(payload),id:data.id,status:'Awaiting review'};completed=data.id;attempt=null;render(true);
+  } catch(error) {feedback.textContent=error.message||'Could not save the request.';}
+  finally {saving=false;button.disabled=false;}
+}
 function clientMessage(b,kind='received'){const first=b.contact.name.trim().split(/\s+/)[0],service=SERVICES[b.service].name.toLowerCase();if(kind==='reminder')return `Hi ${first}! A little reminder: your ${service} booking is for ${dateText(b.event.date)} at ${timeText(b.event.time)} (${b.event.fulfillment.toLowerCase()}). We’re looking forward to your celebration! — Vibiana`;if(b.status==='Confirmed')return `Hi ${first}! Your ${service} booking for ${dateText(b.event.date)} is confirmed. I’ve verified the deposit and can now offer a design mockup. — Vibiana`;if(b.status==='Awaiting deposit')return `Hi ${first}! Your quote is ${money(b.quoteCents)}. The 30% deposit is ${money(depositCents(b.quoteCents))}, handled separately via Zelle. I’ll confirm your booking after checking receipt. — Vibiana`;if(b.status==='Needs a conversation')return `Hi ${first}! I’ve reviewed your ${service} request and would love to talk through a few details with you. Let’s make it feel just right. — Vibiana`;return `Hi ${first}! We’ve received your ${service} request for ${dateText(b.event.date)}. I’ll review your ideas and reach out to confirm the details. — Vibiana`;}
-function success(){const b=bookings.find(b=>b.id===completed);if(!b){completed=null;return welcome();}return `<div class="success"><div class="success-head"><div class="success-mark" aria-hidden="true">✓</div><p class="eyebrow">A lovely beginning</p><h1>Your ideas are in good hands.</h1><p>This demo request is available in the owner view on this browser. In the real flow, Vibiana reviews your ideas, shares a quote, and confirms the booking after verifying the deposit.</p></div><div class="panel"><div class="review-title"><h3>${esc(SERVICES[b.service].name)} for ${esc(b.contact.name)}</h3><span class="status">${esc(b.status)}</span></div><p class="small muted">Request ${esc(b.id)}</p><dl class="review-list">${eventPairs(b.event)}<div class="wide"><dt>Your specific requests</dt><dd>${esc(b.notes)||'No additional requests.'}</dd></div></dl>${b.contact.sms?`<div class="message-preview"><p class="eyebrow">Text preview · Not sent</p><p class="bubble-meta">To ${esc(b.contact.phone)}</p><div class="bubble">${esc(clientMessage(b))}</div></div>`:'<p class="note-box" style="margin-top:1rem">Text reminders are off. Vibiana can still use your phone number to discuss your request.</p>'}${notice()}<div class="actions"><button class="text-btn" data-action="owner">View in owner demo</button><button class="btn primary" data-action="new">Start another request</button></div></div></div>`;}
+function success(){const b=result;if(!b){completed=null;return welcome();}return `<div class="success"><div class="success-head"><div class="success-mark" aria-hidden="true">✓</div><p class="eyebrow">A lovely beginning</p><h1>Your ideas are in good hands.</h1><p>This demo request was saved to the shared booking database. In the real flow, Vibiana reviews your ideas, shares a quote, and confirms the booking after verifying the deposit.</p></div><div class="panel"><div class="review-title"><h3>${esc(SERVICES[b.service].name)} for ${esc(b.contact.name)}</h3><span class="status">${esc(b.status)}</span></div><p class="small muted">Request ${esc(b.id)}</p><dl class="review-list">${eventPairs(b.event)}<div class="wide"><dt>Your specific requests</dt><dd>${esc(b.notes)||'No additional requests.'}</dd></div></dl>${b.contact.sms?`<div class="message-preview"><p class="eyebrow">Text preview · Not sent</p><p class="bubble-meta">To ${esc(b.contact.phone)}</p><div class="bubble">${esc(clientMessage(b))}</div></div>`:'<p class="note-box" style="margin-top:1rem">Text reminders are off. Vibiana can still use your phone number to discuss your request.</p>'}${notice()}<div class="actions"><button class="text-btn" data-action="owner">View in owner demo</button><button class="btn primary" data-action="new">Start another request</button></div></div></div>`;}
 function ownerReminders(b){const service=SERVICES[b.service].name.toLowerCase();return [{when:offsetDate(b.event.date,-4),title:'Preparation reminder',text:`Vibiana, ${b.contact.name}’s ${service} event is in four days (${dateText(b.event.date)}). Review the approved details and prepare for the order.${b.notes?' Special requests: '+b.notes:''}`},{when:offsetDate(b.event.date,-1),title:'Upcoming event reminder',text:`Tomorrow: ${b.contact.name}’s ${service} event at ${timeText(b.event.time)}. ${b.event.fulfillment==='Delivery'?'Delivery: '+b.event.address:'Confirm the handoff details.'}`}];}
 function reminderPanel(b){const confirmed=b.status==='Confirmed';let body;if(reminderTab==='owner'){body=ownerReminders(b).map(m=>`<div class="bubble"><p class="bubble-meta">${esc(m.title)} · Would remind ${esc(dateText(m.when))}</p>${esc(m.text)}</div>`).join('');}else{body=b.contact.sms?`<div class="bubble"><p class="bubble-meta">${b.status==='Awaiting review'?'Request received':'Booking update'} · To ${esc(b.contact.phone)}</p>${esc(clientMessage(b))}</div>${confirmed?`<div class="bubble"><p class="bubble-meta">Event reminder · Would send ${esc(dateText(offsetDate(b.event.date,-1)))}</p>${esc(clientMessage(b,'reminder'))}</div>`:'<p class="hint">The event reminder preview becomes available after you confirm this booking.</p>'}`:'<p class="small muted">This client has not requested text reminders. Their phone number is available above for booking follow-up.</p>';}
 return `<div class="message-preview"><p class="eyebrow">Reminder & message previews</p><div class="tabs" role="tablist" aria-label="Message recipient"><button class="tab" role="tab" id="tab-client" aria-controls="reminder-body" aria-selected="${reminderTab==='client'}" data-reminder-tab="client">To customer</button><button class="tab" role="tab" id="tab-owner" aria-controls="reminder-body" aria-selected="${reminderTab==='owner'}" data-reminder-tab="owner">To Vibiana</button></div><div id="reminder-body" role="tabpanel" aria-labelledby="tab-${reminderTab}">${body}</div><p class="hint">Simulation only. These previews are not scheduled and no texts are sent.${reminderTab==='owner'&&!confirmed?' Confirm the booking before treating these dates as a preparation plan.':''}</p></div>`;}
-function ownerDetail(b){return `<article class="panel request-details"><div class="owner-detail-top"><div><p class="eyebrow">${esc(b.id)}</p><h2>${esc(b.contact.name)}’s celebration</h2><p>${esc(SERVICES[b.service].name)} · ${esc(b.event.occasion)}</p></div><span class="status ${b.status==='Confirmed'?'confirmed':''}">${esc(b.status)}</span></div><dl class="review-list">${eventPairs(b.event)}<div><dt>Customer</dt><dd>${esc(b.contact.name)}</dd></div><div><dt>Phone</dt><dd>${esc(b.contact.phone)}</dd></div></dl><section class="review-section"><h4>Package and inspiration</h4><dl class="review-list" style="margin-top:.8rem">${reviewPairs(b.config)}${followUpPairs(b.contact)}<div class="wide"><dt>Specific requests</dt><dd>${esc(b.notes)||'No additional requests.'}</dd></div></dl></section><div id="owner-photo-summary">${photoSummary(b,photoCache.get(b.id))}</div>${bookingWorkflow(b)}${reminderPanel(b)}</article>`;}
-function owner(){const sorted=[...bookings].sort((a,b)=>(a.event.date+a.event.time).localeCompare(b.event.date+b.event.time));if(!selectedId||!bookings.some(b=>b.id===selectedId))selectedId=sorted[0]?.id;const selected=bookings.find(b=>b.id===selectedId);const upcoming=bookings.filter(b=>b.status==='Confirmed'&&b.event.date>=localISO(new Date())).length,pending=bookings.filter(b=>b.status==='Awaiting review').length;return `<div class="owner-top"><div><p class="eyebrow">Vibiana’s workspace · Demo</p><h1>Every detail, in one place.</h1><p>Review your requests and get ready for the celebrations ahead.</p></div><div class="stats"><div class="stat"><strong>${upcoming}</strong><span>Upcoming events</span></div><div class="stat"><strong>${pending}</strong><span>Awaiting review</span></div></div></div>${notice()}${!sorted.length?`<div class="panel empty"><p class="eyebrow">Room for the next celebration</p><h2>No booking requests yet.</h2><p>Submit a request in the client view, then return here to review it and preview the reminders.</p><button class="btn primary" data-action="client">Try the client booking flow →</button></div>`:`<div class="owner-layout"><aside class="panel owner-list" aria-label="Booking requests"><h2>Booked & requested</h2>${sorted.map(b=>{const d=new Date(b.event.date+'T12:00:00');return `<button class="booking-item ${selectedId===b.id?'selected':''}" data-booking="${esc(b.id)}" aria-pressed="${selectedId===b.id}"><span class="date-block"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-US',{month:'short'})} ${d.getFullYear()}</span></span><span><strong>${esc(b.contact.name)}</strong><span class="muted">${esc(SERVICES[b.service].name)} · ${esc(timeText(b.event.time))}</span><br><span class="status ${b.status==='Confirmed'?'confirmed':''}">${esc(b.status)}</span></span></button>`;}).join('')}</aside>${ownerDetail(selected)}</div>`}`;}
+function ownerDetail(b){return `<article class="panel request-details"><div class="owner-detail-top"><div><p class="eyebrow">${esc(b.id)}</p><h2>${esc(b.contact.name)}’s celebration</h2><p>${esc(SERVICES[b.service].name)} · ${esc(b.event.occasion)}</p></div><span class="status ${b.status==='Confirmed'?'confirmed':''}">${esc(b.status)}</span></div><dl class="review-list">${eventPairs(b.event)}<div><dt>Customer</dt><dd>${esc(b.contact.name)}</dd></div><div><dt>Phone</dt><dd>${esc(b.contact.phone)}</dd></div></dl><section class="review-section"><h4>Package and inspiration</h4><dl class="review-list" style="margin-top:.8rem">${reviewPairs(b.config)}${followUpPairs(b.contact)}<div class="wide"><dt>Specific requests</dt><dd>${esc(b.notes)||'No additional requests.'}</dd></div></dl></section><div id="owner-photo-summary">${photoSummary(b)}</div>${bookingWorkflow(b)}${reminderPanel(b)}</article>`;}
+function owner(){const sorted=[...bookings].sort((a,b)=>(a.event.date+a.event.time).localeCompare(b.event.date+b.event.time));if(!selectedId||!bookings.some(b=>b.id===selectedId))selectedId=sorted[0]?.id;const selected=bookings.find(b=>b.id===selectedId);const upcoming=bookings.filter(b=>b.status==='Confirmed'&&b.event.date>=localISO(new Date())).length,pending=bookings.filter(b=>b.status==='Awaiting review').length;return `<div class="owner-top"><div><p class="eyebrow">Vibiana’s workspace · Shared demo</p><button class="text-btn" type="button" data-action="refresh">Refresh bookings</button><button class="text-btn" type="button" data-action="logout">Sign out</button><h1>Every detail, in one place.</h1><p>Review your requests and get ready for the celebrations ahead.</p></div><div class="stats"><div class="stat"><strong>${upcoming}</strong><span>Upcoming events</span></div><div class="stat"><strong>${pending}</strong><span>Awaiting review</span></div></div></div>${notice()}${!sorted.length?`<div class="panel empty"><p class="eyebrow">Room for the next celebration</p><h2>No booking requests yet.</h2><p>Submit a request in the client view, then return here to review it and preview the reminders.</p><button class="btn primary" data-action="client">Try the client booking flow →</button></div>`:`<div class="owner-layout"><aside class="panel owner-list" aria-label="Booking requests"><h2>Booked & requested</h2>${sorted.map(b=>{const d=new Date(b.event.date+'T12:00:00');return `<button class="booking-item ${selectedId===b.id?'selected':''}" data-booking="${esc(b.id)}" aria-pressed="${selectedId===b.id}"><span class="date-block"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-US',{month:'short'})} ${d.getFullYear()}</span></span><span><strong>${esc(b.contact.name)}</strong><span class="muted">${esc(SERVICES[b.service].name)} · ${esc(timeText(b.event.time))}</span><br><span class="status ${b.status==='Confirmed'?'confirmed':''}">${esc(b.status)}</span></span></button>`;}).join('')}</aside>${ownerDetail(selected)}</div>`}`;}
 function render(focus=false){$('owner-label').textContent=view==='owner'?'Client view':'Owner login';$('app').innerHTML=view==='owner'?owner():completed?success():step===0?welcome():step===1?details():step===2?contact():review();if(focus){window.scrollTo({top:0,behavior:'instant'});$('app').focus({preventScroll:true});}}
-function enterOwner(){const form=$('details-form')||$('contact-form');if(form)captureForm(form);view='owner';if(completed)selectedId=completed;reminderTab='client';render(true);loadOwnerPhotos(selectedId);}
+async function fetchBookings(){
+  const {data,error}=await backend().from('bookings').select('*').order('created_at',{ascending:false}).limit(200);
+  if(error)throw new Error('Could not load bookings. Check your connection and owner access.');
+  bookings=data.map(rowToBooking);
+}
+async function enterOwner(email,password){
+  const form=$('details-form')||$('contact-form');if(form)captureForm(form);
+  const db=backend();
+  const {error}=await db.auth.signInWithPassword({email,password});
+  if(error)throw new Error('Could not sign in. Check your email and password.');
+  try {
+    const member=await db.from('booking_owners').select('user_id').maybeSingle();
+    if(member.error||!member.data)throw new Error('This account is not on the owner list.');
+    await fetchBookings();
+  } catch(error){await db.auth.signOut({scope:'local'});throw error;}
+  view='owner';if(completed)selectedId=completed;reminderTab='client';render(true);
+}
+async function runOwnerAction(action,b,amount=null){
+ if(saving)return;
+ saving=true;
+ try {
+   const {data,error}=await backend().rpc('booking_owner_action',{booking_id:b.id,action_name:action,amount_cents:amount});
+   if(error){
+     await fetchBookings().catch(()=>{});
+     if(view==='owner')render();
+     throw new Error('Could not update this booking. Refresh and check its latest status before retrying.');
+   }
+   const updated=rowToBooking(Array.isArray(data)?data[0]:data);
+   bookings=bookings.map(row=>row.id===updated.id?updated:row);
+   if(view==='owner')render();
+   say('Booking updated.');
+ } catch(error){say(error.message||'Could not update this booking.');}
+ finally {saving=false;}
+}
 const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 const depositCents=quote=>Math.round(quote*30/100);
 function bookingWorkflow(b){
@@ -134,24 +206,14 @@ function bookingWorkflow(b){
  <p class="hint">Demo only. Recording a quote, deposit, or mockup here does not send anything or move money.</p></section>`;
 }
 function recordQuote(form){
- const b=bookings.find(x=>x.id===selectedId);
- if(!b||b.status==='Confirmed')return;
+ const b=bookings.find(x=>x.id===selectedId);if(!b)return;
  const input=form.elements.amount,value=input.value.trim();
  input.setCustomValidity(/^\d{1,7}(\.\d{1,2})?$/.test(value)&&Number(value)>0?'':'Enter a positive amount with up to two decimal places.');
- if(!form.reportValidity())return;
- b.quoteCents=Math.round(Number(value)*100);
- b.status='Awaiting deposit';persist();render();toast('Quote recorded. Awaiting deposit.');
+ if(form.reportValidity())void runOwnerAction('quote',b,Math.round(Number(value)*100));
 }
 function setStatus(action){
- const b=bookings.find(x=>x.id===selectedId);if(!b)return;
- if(action==='deposit'&&b.status==='Awaiting deposit'&&Number.isSafeInteger(b.quoteCents)&&b.quoteCents>0){
-   b.depositRecordedAt=new Date().toISOString();b.status='Confirmed';
- }else if(action==='mockup'&&b.status==='Confirmed'&&!b.mockupSharedAt){
-   b.mockupSharedAt=new Date().toISOString();
- }else if(action==='conversation'&&!b.quoteCents&&b.status!=='Confirmed'){
-   b.status='Needs a conversation';
- }else return;
- persist();render();toast(action==='deposit'?'Deposit recorded. Booking confirmed.':action==='mockup'?'Mockup marked as shared.':'Marked for follow-up.');
+ const b=bookings.find(x=>x.id===selectedId);
+ if(b)void runOwnerAction(action,b,action==='deposit'?b.quoteCents:null);
 }
 function captureForm(form){
  const f=new FormData(form);
@@ -165,92 +227,37 @@ function captureForm(form){
    draft.contact={name:String(f.get('contact-name')||'').trim(),phone:formatPhone(String(f.get('contact-phone')||'')),sms:f.has('contact-sms'),channel:String(f.get('follow-up')||'Instagram'),instagram:String(f.get('instagram-handle')||'').trim()};
  }
 }
-document.addEventListener('click',e=>{const remove=e.target.closest('[data-photo-remove]');if(remove){const [file]=draftPhotos.splice(Number(remove.dataset.photoRemove),1);if(file&&previewURLs.has(file)){URL.revokeObjectURL(previewURLs.get(file));previewURLs.delete(file);}refreshDraftPhotos();$('inspiration-photos').focus();return;}const service=e.target.closest('[data-service]');if(service){chooseService(service.dataset.service);return;}const nav=e.target.closest('[data-step]');if(nav&&!nav.disabled){const form=$('details-form')||$('contact-form');if(form)captureForm(form);step=Number(nav.dataset.step);completed=null;render(true);return;}const booking=e.target.closest('[data-booking]');if(booking){selectedId=booking.dataset.booking;render();loadOwnerPhotos(selectedId);return;}const tab=e.target.closest('[data-reminder-tab]');if(tab){reminderTab=tab.dataset.reminderTab;render();$('tab-'+reminderTab).focus();return;}const status=e.target.closest('[data-status]');if(status&&!status.disabled){setStatus(status.dataset.status);return;}const action=e.target.closest('[data-action]');if(action){if(action.dataset.action==='owner')$('owner-dialog').showModal();if(action.dataset.action==='new'){draft=newDraft();draftPhotos=[];completed=null;step=0;view='client';render(true);}if(action.dataset.action==='client'){view='client';render(true);}}});
-document.addEventListener('change',e=>{if(e.target.id==='inspiration-photos'){pickPhotos(e.target);return;}if(e.target.name==='setup'){captureForm($('details-form'));$('package-options').innerHTML=packageFields();$('setup').focus();return;}if(e.target.name==='fulfillment'){const isDelivery=e.target.value==='Delivery';$('address-field').hidden=!isDelivery;$('event-address').required=isDelivery;}});
+document.addEventListener('click',e=>{const service=e.target.closest('[data-service]');if(service){chooseService(service.dataset.service);return;}const nav=e.target.closest('[data-step]');if(nav&&!nav.disabled){const form=$('details-form')||$('contact-form');if(form)captureForm(form);step=Number(nav.dataset.step);completed=null;render(true);return;}const booking=e.target.closest('[data-booking]');if(booking){selectedId=booking.dataset.booking;render();return;}const tab=e.target.closest('[data-reminder-tab]');if(tab){reminderTab=tab.dataset.reminderTab;render();$('tab-'+reminderTab).focus();return;}const status=e.target.closest('[data-status]');if(status&&!status.disabled){setStatus(status.dataset.status);return;}const action=e.target.closest('[data-action]');if(action){
+ if(action.dataset.action==='refresh'){void fetchBookings().then(()=>{if(view==='owner')render();}).catch(error=>say(error.message));return;}
+ if(action.dataset.action==='logout'){view='client';bookings=[];selectedId=null;render(true);void backend().auth.signOut({scope:'local'}).then(({error})=>{if(error)say('Sign-out failed. Reload this page to clear the demo session.');});return;}
+if(action.dataset.action==='owner')$('owner-dialog').showModal();if(action.dataset.action==='new'){draft=newDraft();completed=null;step=0;view='client';render(true);}if(action.dataset.action==='client'){view='client';render(true);}}});
+document.addEventListener('change',e=>{if(e.target.name==='setup'){captureForm($('details-form'));$('package-options').innerHTML=packageFields();$('setup').focus();return;}if(e.target.name==='fulfillment'){const isDelivery=e.target.value==='Delivery';$('address-field').hidden=!isDelivery;$('event-address').required=isDelivery;}});
 document.addEventListener('beforeinput',e=>{const input=e.target;if(input.id!=='contact-phone'||input.selectionStart!==input.selectionEnd)return;const back=e.inputType==='deleteContentBackward',forward=e.inputType==='deleteContentForward';if(!back&&!forward)return;const pos=input.selectionStart??0,adjacent=back?input.value[pos-1]:input.value[pos];if(!adjacent||/\d/.test(adjacent))return;const digits=input.value.replace(/\D/g,''),before=input.value.slice(0,pos).replace(/\D/g,'').length,index=back?before-1:before;if(index<0||index>=digits.length)return;e.preventDefault();input.value=formatPhone(digits.slice(0,index)+digits.slice(index+1));const next=caretAfterDigits(input.value,back?before-1:before);input.setSelectionRange(next,next);input.setCustomValidity('');});
 document.addEventListener('input',e=>{if(e.target.id==='quote-amount'||e.target.id==='inspiration-link'){e.target.setCustomValidity('');}else if(e.target.id==='contact-phone'){maskPhoneInput(e.target);}else if(e.target.id==='event-date'){const normalized=normalizeEventDate(e.target.value);if(normalized!==e.target.value)e.target.value=normalized;e.target.setCustomValidity('');}else if(e.target.id==='contact-name'){e.target.setCustomValidity('');}});
-document.addEventListener('submit',e=>{if(e.target.id==='quote-form'){e.preventDefault();recordQuote(e.target);return;}if(!['details-form','contact-form','review-form'].includes(e.target.id))return;e.preventDefault();const form=e.target;captureForm(form);if(form.id==='details-form'){$('inspiration-link').setCustomValidity(draft.inspirationLink&&!safeLink(draft.inspirationLink)?'Enter an http or https link.':'');$('event-date').setCustomValidity(eventDateError(draft.event.date));if(!form.reportValidity())return;step=2;render(true);}else if(form.id==='contact-form'){const phone=$('contact-phone'),name=$('contact-name');phone.setCustomValidity(phoneValid(draft.contact.phone)?'':'Enter a 10-digit number in the format (555) 123-4567.');name.setCustomValidity(draft.contact.name?'':'Please enter your name.');if(!form.reportValidity())return;step=3;render(true);}else{const b=createBooking();saveBookingPhotos(b);render(true);}});
+document.addEventListener('submit',e=>{if(e.target.id==='quote-form'){e.preventDefault();recordQuote(e.target);return;}if(!['details-form','contact-form','review-form'].includes(e.target.id))return;e.preventDefault();const form=e.target;captureForm(form);if(form.id==='details-form'){$('inspiration-link').setCustomValidity(draft.inspirationLink&&!safeLink(draft.inspirationLink)?'Enter an http or https link.':'');$('event-date').setCustomValidity(eventDateError(draft.event.date));if(!form.reportValidity())return;step=2;render(true);}else if(form.id==='contact-form'){const phone=$('contact-phone'),name=$('contact-name');phone.setCustomValidity(phoneValid(draft.contact.phone)?'':'Enter a 10-digit number in the format (555) 123-4567.');name.setCustomValidity(draft.contact.name?'':'Please enter your name.');if(!form.reportValidity())return;step=3;render(true);}else{void submitBooking(form);}});
 $('owner-entry').addEventListener('click',()=>{if(view==='owner'){view='client';render(true);}else{$('owner-dialog').showModal();}});
-$('enter-owner').addEventListener('click',()=>{$('owner-dialog').close();enterOwner();});
+$('owner-login-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const button=$('enter-owner'),field=$('owner-password'),error=$('owner-login-error');
+ if(button.disabled)return;
+ button.disabled=true;error.textContent='';
+ try{await enterOwner($('owner-email').value.trim(),field.value);$('owner-dialog').close();}
+ catch(err){error.textContent=err.message||'Could not sign in.';}
+ finally{field.value='';button.disabled=false;}
+});
 $('close-owner').addEventListener('click',()=>$('owner-dialog').close());
 $('cancel-owner').addEventListener('click',()=>$('owner-dialog').close());
 $('brand-home').addEventListener('click',()=>{const form=$('details-form')||$('contact-form');if(form)captureForm(form);view='client';step=0;completed=null;render(true);});
-let draftPhotos=[];
-const photoCache=new Map(), previewURLs=new WeakMap();
-let photoDB;
 function safeLink(value){
  try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
-function previewURL(file){
- if(!previewURLs.has(file))previewURLs.set(file,URL.createObjectURL(file));
- return previewURLs.get(file);
-}
-function photoCards(files,editable=false){
- return files.length?`<ul class="inspiration-list">${files.map((file,i)=>`<li><img src="${esc(previewURL(file))}" alt="Inspiration photo ${i+1}" loading="lazy"><div><strong>${esc(file.name)}</strong>${editable?`<button type="button" class="text-btn" data-photo-remove="${i}" aria-label="Remove ${esc(file.name)}">Remove photo</button>`:`<a class="text-btn" href="${esc(previewURL(file))}" download="${esc(file.name)}">Download photo</a>`}</div></li>`).join('')}</ul>`:'';
-}
 function inspirationFields(){
- return `<section class="inspiration form-section"><p class="eyebrow">Start here</p><h3>Add inspiration (optional)</h3><p class="muted">Pick photos from your phone or computer, or paste a link to a design you like. A photo is enough to show us your idea.</p><div class="field"><label for="inspiration-photos">Choose inspiration photos</label><input id="inspiration-photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif" multiple aria-describedby="photo-help"><p id="photo-help" class="hint">Up to 3 photos, 15 MB each. Photos stay in this browser for the demo.</p><p id="photo-status" class="hint" role="status" aria-live="polite"></p><div id="photo-previews">${photoCards(draftPhotos,true)}</div></div><div class="field"><label for="inspiration-link">Or paste a design link</label><input type="url" id="inspiration-link" name="inspiration-link" maxlength="2000" placeholder="https://…" value="${esc(draft.inspirationLink)}"></div></section>`;
+ return `<section class="inspiration form-section"><p class="eyebrow">Start here</p><h3>Add inspiration (optional)</h3><p class="muted">Paste a link to a design you like.</p><div class="field"><label for="inspiration-link">Design link</label><input type="url" id="inspiration-link" name="inspiration-link" maxlength="2000" placeholder="https://…" value="${esc(draft.inspirationLink)}"></div></section>`;
 }
-function refreshDraftPhotos(message=''){
- $('photo-previews').innerHTML=photoCards(draftPhotos,true);
- $('photo-status').textContent=message||`${draftPhotos.length} of 3 photos selected.`;
-}
-function pickPhotos(input){
- const errors=[];
- for(const file of input.files){
-  if(draftPhotos.length===3){errors.push('You can attach up to 3 photos.');break;}
-  if(!/\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(file.name)||file.type&&!/^image\/(jpeg|png|webp|gif|avif|heic|heif)(-sequence)?$/i.test(file.type)){
-   errors.push('Choose a photo in JPEG, PNG, WebP, GIF, AVIF, or HEIC format.');continue;
-  }
-  if(!file.size||file.size>15*1024*1024){errors.push('Each photo must be smaller than 15 MB.');continue;}
-  if(!draftPhotos.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))draftPhotos.push(file);
- }
- input.value='';
- refreshDraftPhotos(errors.join(' '));
-}
-function photoSummary(b,files){
+function photoSummary(b){
  const url=safeLink(b.inspirationLink);
- const count=Number(b.photoCount)||0;
- if(!url&&!count&&!files?.length)return '';
- return `<div class="inspiration-summary"><h4>Inspiration</h4>${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open design reference ↗</a></p>`:''}${files?.length?photoCards(files):count?`<p class="hint">${files===null?'Photos could not be restored in this browser.':'Loading saved photos…'}</p>`:''}</div>`;
+ return url?`<div class="inspiration-summary"><h4>Inspiration</h4><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open design reference ↗</a></div>`:'';
 }
-function openPhotoDB(){
- if(!photoDB)photoDB=new Promise((resolve,reject)=>{
-   const r=indexedDB.open('bb-booking-photos-v1',1);
-   r.onupgradeneeded=()=>r.result.createObjectStore('photos');
-   r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('Photo storage unavailable'));
- });
- return photoDB;
-}
-async function saveBookingPhotos(b){
- const files=[...draftPhotos];
- if(!files.length)return;
- photoCache.set(b.id,files);
- try{
-   const db=await openPhotoDB();
-   await new Promise((resolve,reject)=>{
-     const tx=db.transaction('photos','readwrite');
-     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
-     tx.objectStore('photos').put(files,b.id);
-   });
- }catch{
-   b.photosSessionOnly=true;persist();toast('Photos are available for this session only. This browser could not save them.');
- }
-}
-async function loadOwnerPhotos(id){
- const b=bookings.find(x=>x.id===id);
- if(!b?.photoCount||photoCache.has(id))return;
- try{
-   const db=await openPhotoDB();
-   const files=await new Promise((resolve,reject)=>{
-      const r=db.transaction('photos','readonly').objectStore('photos').get(id);
-      r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
-   });
-   photoCache.set(id,Array.isArray(files)&&files.length?files:null);
- }catch{photoCache.set(id,null);}
- if(view==='owner'&&selectedId===id&&$('owner-photo-summary'))$('owner-photo-summary').innerHTML=photoSummary(b,photoCache.get(id));
-}
-document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement&&e.target.closest('.inspiration-list'))e.target.hidden=true;},true);
 
 render();
 </script>
